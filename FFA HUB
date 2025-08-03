@@ -1,0 +1,182 @@
+-- Serviços
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- Estados
+local aimlockEnabled = false
+local hologramaEnabled = false
+local imortalidadeEnabled = false
+
+-- GUI
+local gui = Instance.new("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"))
+gui.ResetOnSpawn = false
+
+-- Botão flutuante redondo (arrastável)
+local mainBtn = Instance.new("TextButton")
+mainBtn.Name = "BotaoFlutuante"
+mainBtn.Size = UDim2.new(0, 60, 0, 60)
+mainBtn.Position = UDim2.new(0, 20, 0, 150)
+mainBtn.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+mainBtn.Text = "+"
+mainBtn.TextScaled = true
+mainBtn.Font = Enum.Font.GothamBold
+mainBtn.TextColor3 = Color3.new(1, 1, 1)
+mainBtn.BorderSizePixel = 0
+mainBtn.Parent = gui
+
+-- Tornar redondo
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(1, 0)
+corner.Parent = mainBtn
+
+-- Arrastar o botão
+local dragging, dragInput, dragStart, startPos
+mainBtn.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = mainBtn.Position
+	end
+end)
+mainBtn.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+UIS.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		local delta = input.Position - dragStart
+		mainBtn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
+end)
+UIS.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+-- Menu
+local menu = Instance.new("Frame", gui)
+menu.Size = UDim2.new(0, 180, 0, 160)
+menu.Position = UDim2.new(0, 90, 0, 150)
+menu.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+menu.Visible = false
+menu.BorderSizePixel = 0
+
+-- Título do Menu
+local title = Instance.new("TextLabel", menu)
+title.Size = UDim2.new(1, 0, 0, 30)
+title.Text = "MENU DE MODS"
+title.Font = Enum.Font.GothamBold
+title.TextSize = 16
+title.TextColor3 = Color3.new(1, 1, 1)
+title.BackgroundTransparency = 1
+
+-- Criar botões no menu
+local function criarBotao(texto, ypos, callback)
+	local btn = Instance.new("TextButton", menu)
+	btn.Size = UDim2.new(1, -20, 0, 35)
+	btn.Position = UDim2.new(0, 10, 0, ypos)
+	btn.Text = texto
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 14
+	btn.TextColor3 = Color3.new(1, 1, 1)
+	btn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+	btn.BorderSizePixel = 0
+	btn.MouseButton1Click:Connect(callback)
+end
+
+-- Botões de mods
+criarBotao("🎯 Aimlock", 35, function()
+	aimlockEnabled = not aimlockEnabled
+end)
+
+criarBotao("🟥 Holograma", 75, function()
+	hologramaEnabled = not hologramaEnabled
+	for _, plr in pairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer and plr.Character then
+			for _, part in pairs(plr.Character:GetChildren()) do
+				if part:IsA("BasePart") then
+					local holo = part:FindFirstChild("HoloBox")
+					if not holo and hologramaEnabled then
+						local adorn = Instance.new("BoxHandleAdornment")
+						adorn.Name = "HoloBox"
+						adorn.Adornee = part
+						adorn.Size = part.Size + Vector3.new(0.1, 0.1, 0.1)
+						adorn.AlwaysOnTop = true
+						adorn.ZIndex = 10
+						adorn.Color3 = Color3.new(1, 0, 0)
+						adorn.Transparency = 0.5
+						adorn.Parent = part
+					elseif holo then
+						holo.Visible = hologramaEnabled
+					end
+				end
+			end
+		end
+	end
+end)
+
+criarBotao("💖 Imortal", 115, function()
+	imortalidadeEnabled = not imortalidadeEnabled
+end)
+
+-- Toggle menu
+mainBtn.MouseButton1Click:Connect(function()
+	menu.Visible = not menu.Visible
+	mainBtn.Text = menu.Visible and "X" or "+"
+end)
+
+-- Loop principal
+RunService.RenderStepped:Connect(function()
+	-- Aimlock
+	if aimlockEnabled then
+		local alvo, menorAngulo = nil, math.rad(15)
+		for _, plr in pairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("Head") then
+				local dir = (plr.Character.Head.Position - Camera.CFrame.Position).Unit
+				local angulo = math.acos(Camera.CFrame.LookVector:Dot(dir))
+				if angulo < menorAngulo then
+					menorAngulo = angulo
+					alvo = plr
+				end
+			end
+		end
+		if alvo and alvo.Character and alvo.Character:FindFirstChild("Head") then
+			Camera.CFrame = CFrame.new(Camera.CFrame.Position, alvo.Character.Head.Position)
+		end
+	end
+
+	-- Imortalidade
+	if imortalidadeEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+		local humanoid = LocalPlayer.Character.Humanoid
+		if humanoid.Health < humanoid.MaxHealth then
+			humanoid.Health = humanoid.MaxHealth
+		end
+	end
+end)
+
+-- Holograma para novos players
+Players.PlayerAdded:Connect(function(plr)
+	plr.CharacterAdded:Connect(function()
+		wait(0.5)
+		if hologramaEnabled and plr ~= LocalPlayer then
+			for _, part in pairs(plr.Character:GetChildren()) do
+				if part:IsA("BasePart") then
+					local adorn = Instance.new("BoxHandleAdornment")
+					adorn.Name = "HoloBox"
+					adorn.Adornee = part
+					adorn.Size = part.Size + Vector3.new(0.1, 0.1, 0.1)
+					adorn.AlwaysOnTop = true
+					adorn.ZIndex = 10
+					adorn.Color3 = Color3.new(1, 0, 0)
+					adorn.Transparency = 0.5
+					adorn.Parent = part
+				end
+			end
+		end
+	end)
+end)
